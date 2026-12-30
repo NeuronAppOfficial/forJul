@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Для тебя 🌸</title>
+<meta name="claude:search" content="Розовый цветок из слов «для тебя», который распускается и вращается на чёрном фоне. Нажатие на экран запускает распускание заново. Анимированная ASCII-роза, открытка-признание.">
+<style>
+:root{--bg:#000;--ink:#f3e9ee;box-sizing:border-box;color-scheme:dark;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:22px ui-monospace,Menlo,monospace;display:flex;flex-direction:column;overflow:hidden;touch-action:manipulation}
+h1{font:inherit;text-align:center;margin:24px 0 0;min-height:1.4em}
+canvas{flex:1;width:100%;min-height:0;filter:drop-shadow(0 0 5px #ff2f8780)}
+</style>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+</head>
+<body>
+<h1 id="t"></h1>
+<canvas id="c" aria-label="Цветок из слов «для тебя»"></canvas>
+<script>
+window.Telegram?.WebApp?.ready();window.Telegram?.WebApp?.expand();
+const TITLE='для тебя:', WORD='я*для*тебя:';
+const c=document.getElementById('c'),g=c.getContext('2d'),t=document.getElementById('t');
+// слои: лепестков, длина, наклон (распустившийся), изгиб
+const L=[[3,.45,.12,.1],[4,.6,.28,.2],[5,.75,.5,.35],[6,.92,.8,.45],[7,1.08,1.1,.5]];
+let W,H,CW,CH,cols,rows,start=null;
+function size(){
+  const d=devicePixelRatio||1;W=c.clientWidth;H=c.clientHeight;
+  c.width=W*d;c.height=H*d;g.setTransform(d,0,0,d,0,0);
+  CW=Math.max(6,W/60);CH=CW*1.45;cols=Math.ceil(W/CW);rows=Math.ceil(H/CH);
+  g.font=`bold ${CW*1.65}px ui-monospace,Menlo,monospace`;g.textBaseline='top';
+}
+addEventListener('resize',size);size();
+addEventListener('click',()=>start=null);
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function draw(now){
+  start??=now;const s=still?8:(now-start)/1000;
+  t.textContent=TITLE.slice(0,Math.floor(s*6))+(s%1<.5?'|':'\u00a0');
+  const b=1-Math.pow(1-Math.min(1,s/5),3), yaw=still?0:s*.5, P=.95;
+  const cp=Math.cos(P),sp=Math.sin(P),S=Math.min(W/2.3,H/2.1);
+  const z=new Float32Array(cols*rows).fill(-1e9),v_=new Float32Array(cols*rows);
+  L.forEach(([n,len,tilt,curl],l)=>{
+    for(let i=0;i<n;i++){
+      const phi=i/n*6.2832+l*.9+yaw, co=Math.cos(phi), si=Math.sin(phi);
+      const open=.08+l*.04+(tilt-.08-l*.04)*b;
+      for(let u=0;u<=1;u+=.028){
+        const a=open+curl*b*u*u, r=.04+len*u*Math.sin(a), y0=len*u*Math.cos(a);
+        const w=len*(.4+.25*b)*Math.pow(Math.sin(Math.PI*Math.min(1,u*.8+.06)),.7);
+        for(let v=-1;v<=1;v+=.05){
+          const q=v*w, x=r*co-q*si, d=r*si+q*co, y=y0+.22*v*v*w-.25;
+          const X=Math.floor((W/2+x*S*.95)/CW);
+          const Y=Math.floor((H*.5-(y*cp-d*sp)*S)/CH);
+          if(X<0||Y<0||X>=cols||Y>=rows)continue;
+          const k=Y*cols+X, depth=y*sp+d*cp;
+          if(depth>z[k]){
+            z[k]=depth;
+            const rim=u>.88||Math.abs(v)>.88;
+            v_[k]=Math.max(.08,Math.min(1,.1+.55*u*u+.18*(si+1)/2-.12*co+(rim?.28:0)+.04*l-.1*Math.abs(v)));
+          }
+        }
+      }
+    }
+  });
+  g.clearRect(0,0,W,H);
+  for(let k=0;k<z.length;k++){
+    if(z[k]<-1e8)continue;
+    const x=k%cols,y=k/cols|0,l=v_[k];
+    g.fillStyle=`hsl(${336-l*6} ${90-l*30}% ${22+l*l*72}%)`;
+    g.fillText(WORD[(x+y*3)%WORD.length],x*CW,y*CH);
+  }
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>
